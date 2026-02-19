@@ -1,0 +1,101 @@
+version: '3.8'
+
+services:
+  # ---------------------------------------------------------------------------
+  # Database & Cache
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-videofabric}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-videofabric_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-videofabric}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432" # Exposed for GPU worker
+    networks:
+      - app_network
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    command: redis-server --requirepass ${REDIS_PASSWORD:-redis_secret}
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379" # Exposed for GPU worker
+    networks:
+      - app_network
+
+  # ---------------------------------------------------------------------------
+  # Backend API (CPU Mode)
+  # ---------------------------------------------------------------------------
+  api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    restart: always
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-videofabric}:${POSTGRES_PASSWORD:-videofabric_secret}@postgres:5432/${POSTGRES_DB:-videofabric}
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-redis_secret}@redis:6379/0
+      - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD:-redis_secret}@redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD:-redis_secret}@redis:6379/0
+      - DEVICE=cpu
+      - HF_TOKEN=${HF_TOKEN}
+      # Limits
+      - LIMIT_STARTER_CREDITS=${LIMIT_STARTER_CREDITS:-50}
+      - LIMIT_CREATOR_CREDITS=${LIMIT_CREATOR_CREDITS:-1500}
+      - LIMIT_AGENCY_CREDITS=${LIMIT_AGENCY_CREDITS:-10000}
+    volumes:
+      - ../models:/app/models
+      - ../outputs:/app/outputs
+      - ../uploads:/app/uploads
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - app_network
+
+  # ---------------------------------------------------------------------------
+  # Frontend
+  # ---------------------------------------------------------------------------
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    restart: always
+    environment:
+      - NEXT_PUBLIC_API_URL=https://${DOMAIN_NAME:-videofabric.com}/api
+    depends_on:
+      - api
+    networks:
+      - app_network
+
+  # ---------------------------------------------------------------------------
+  # Reverse Proxy (HTTPS)
+  # ---------------------------------------------------------------------------
+  caddy:
+    image: caddy:2-alpine
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - app_network
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:
+
+
+networks:
+  app_network:
+    driver: bridge

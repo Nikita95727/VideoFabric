@@ -1,0 +1,63 @@
+version: '3.8'
+
+services:
+  # Main API Service
+  api:
+    build: .
+    image: videofabric-backend:latest
+    container_name: videofabric-api
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=${DATABASE_URL}
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - DEVICE=cuda
+      - HF_TOKEN=${HF_TOKEN}
+      # Sync these with your local .env or add to CI/CD
+      - LIMIT_STARTER_CREDITS=${LIMIT_STARTER_CREDITS}
+      - LIMIT_CREATOR_CREDITS=${LIMIT_CREATOR_CREDITS}
+      - LIMIT_AGENCY_CREDITS=${LIMIT_AGENCY_CREDITS}
+    volumes:
+      - ./models:/app/models
+      - ./outputs:/app/outputs
+      - ./uploads:/app/uploads
+    depends_on:
+      - redis
+
+  # Celery Worker (GPU)
+  worker:
+    build: .
+    image: videofabric-backend:latest
+    container_name: videofabric-worker
+    restart: always
+    command: celery -A tasks worker --loglevel=info --concurrency=1
+    environment:
+      - DATABASE_URL=${DATABASE_URL}
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - DEVICE=cuda
+      - HF_TOKEN=${HF_TOKEN}
+    volumes:
+      - ./models:/app/models
+      - ./outputs:/app/outputs
+      - ./uploads:/app/uploads
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [ gpu ]
+    depends_on:
+      - redis
+
+  # Redis (Local to GPU node is fine for tasks)
+  redis:
+    image: redis:7-alpine
+    restart: always
+    ports:
+      - "6379:6379"

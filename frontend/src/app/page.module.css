@@ -1,0 +1,35 @@
+.main {
+    min-height: 100vh;
+    padding-bottom: var(--spacing-2xl);
+}
+
+.content {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 0 var(--spacing-lg);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-2xl);
+}
+
+.generator {
+    margin-top: var(--spacing-xl);
+}
+
+.queue,
+.gallery {
+    animation: fade-in 0.5s ease-out;
+}
+
+.sectionTitle {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    margin-bottom: var(--spacing-lg);
+    font-size: 1.5rem;
+    color: var(--color-text-primary);
+}
+
+.icon {
+    font-size: 1.25rem;
+}

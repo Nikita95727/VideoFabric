@@ -1,0 +1,42 @@
+# Models (large AI model files, ~20GB)
+models/
+models_cache/
+hf_cache/
+
+# Python
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+*.egg
+
+# Node
+node_modules/
+frontend/.next/
+.npm
+
+# Env & secrets
+.env
+.env.local
+*.pem
+
+# Database (local dev)
+*.db
+
+# Logs & outputs
+*.log
+backend.log
+celery.log
+frontend.log
+outputs/
+temp/
+
+# IDE & OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
